@@ -1,4 +1,3 @@
-#To estimate the model parameters for an HMM
 import math
 
 def log_sum_exp(log_probs):
@@ -6,11 +5,11 @@ def log_sum_exp(log_probs):
     return max_log_prob + math.log(sum(math.exp(log_prob - max_log_prob) for log_prob in log_probs))
 
 def baum_welch(A, B, pi, observations, max_iterations=40, epsilon=1e-6):
-    N = len(A)  # 状态数
-    M = len(B[0])  # 观测符号数
-    T = len(observations)  # 观测序列长度
+    N = len(A)
+    M = len(B[0])
+    T = len(observations)
 
-    # 添加平滑
+    # add smooth
     smooth = 1e-10
 
     # Convert to log probabilities
@@ -22,10 +21,11 @@ def baum_welch(A, B, pi, observations, max_iterations=40, epsilon=1e-6):
         log_alpha = forward(log_A, log_B, log_pi, observations)
         log_beta = backward(log_A, log_B, observations)
         
-        # Calculate log_gamma and log_xi
+        # Initialize gamma and di-gamma
         log_gamma = [[0 for _ in range(N)] for _ in range(T)]
         log_xi = [[[0 for _ in range(N)] for _ in range(N)] for _ in range(T-1)]
-        
+
+        # literation
         for t in range(T):
             log_denominator = log_sum_exp([log_alpha[t][i] + log_beta[t][i] for i in range(N)])
             for i in range(N):
@@ -137,9 +137,8 @@ pi = parse_matrix(initial_matrix)
 observations_list = observations_input.split()
 observations = list(map(int, observations_list[1:]))
 
-# 训练模型
+# Learning
 A_estimated, B_estimated = baum_welch(A, B, pi, observations)
 
-# 输出结果
 print_matrix(A_estimated)
 print_matrix(B_estimated)

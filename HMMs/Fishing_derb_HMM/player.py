@@ -7,12 +7,15 @@ import math
 
 class PlayerControllerHMM(PlayerControllerHMMAbstract):
     def init_parameters(self):
-        self.n_fish = N_FISH
-        self.n_species = N_SPECIES
-        self.n_observations = N_EMISSIONS
+        self.n_fish = N_FISH    # 70
+        self.n_species = N_SPECIES  # 7
+        self.n_observations = N_EMISSIONS   # 8
 
+        # initial state matrix
         self.pi = [1/self.n_species] * self.n_species
+        # state transition matrix
         self.A = [[1/self.n_species for _ in range(self.n_species)] for _ in range(self.n_species)]
+        # observation probability matrix
         self.B = [[1/self.n_observations for _ in range(self.n_observations)] for _ in range(self.n_species)]
 
         self.fish_observations = [[] for _ in range(self.n_fish)]
@@ -28,12 +31,11 @@ class PlayerControllerHMM(PlayerControllerHMMAbstract):
         for fish_id, obs in enumerate(observations):
             self.fish_observations[fish_id].append(obs)
 
-        # Start guessing after a certain number of steps
+        # Start guessing after a certain number of time steps
         if step >= 90 and self.guesses_made < 70:
             fish_to_guess, species = self.select_fish_to_guess()
             self.guesses_made += 1
             return (fish_to_guess, species)
-
         return None
 
     def reveal(self, correct, fish_id, true_type):
@@ -44,12 +46,13 @@ class PlayerControllerHMM(PlayerControllerHMMAbstract):
 
     def update_model(self, fish_id, true_type):
         obs_sequence = self.fish_observations[fish_id]
-        # 强化正确状态自我转移
+
+        # updaye the model
         self.A[true_type][true_type] += len(obs_sequence) - 1
-        # 对于观测到的每个obs，增加对应种类的true_type概率
         for obs in obs_sequence:
             self.B[true_type][obs] += 1
 
+        # Normalization
         for i in range(self.n_species):
             sum_A = sum(self.A[i])
             sum_B = sum(self.B[i])
@@ -72,12 +75,15 @@ class PlayerControllerHMM(PlayerControllerHMMAbstract):
         obs_sequence = self.fish_observations[fish_id]
         T = len(obs_sequence)
 
+        # introduce
         delta = [[0 for _ in range(self.n_species)] for _ in range(2)]
         psi = [[0 for _ in range(self.n_species)] for _ in range(T)]
 
+        # initialize
         for i in range(self.n_species):
             delta[0][i] = math.log(self.pi[i]) + self.log_B[i][obs_sequence[0]]
 
+        # literation
         for t in range(1, T):
             for j in range(self.n_species):
                 max_val = -float('inf')
@@ -89,5 +95,4 @@ class PlayerControllerHMM(PlayerControllerHMMAbstract):
                         max_index = i
                 delta[t%2][j] = max_val + self.log_B[j][obs_sequence[t]]
                 psi[t][j] = max_index
-
         return max(range(self.n_species), key=lambda i: delta[(T-1)%2][i])
