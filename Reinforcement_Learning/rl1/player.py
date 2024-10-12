@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-import random
 import numpy as np
-
 from agent import Fish
 from communicator import Communicator
 from shared import SettingLoader
@@ -70,15 +68,6 @@ class PlayerController(SettingLoader, Communicator):
 
 class PlayerControllerHuman(PlayerController):
     def player_loop(self):
-        """
-        Function that generates the loop of the game. In each iteration
-        the human plays through the keyboard and send
-        this to the game through the sender. Then it receives an
-        update of the game through receiver, with this it computes the
-        next movement.
-        :return:
-        """
-
         while True:
             # send message to game that you are ready
             msg = self.receiver()
@@ -94,24 +83,19 @@ def epsilon_greedy(Q,
                    epsilon_final=0.2,
                    anneal_timesteps=10000,
                    eps_type="constant"):
-
     if eps_type == 'constant':
         epsilon = epsilon_final
-        # ADD YOUR CODE SNIPPET BETWEEN EX 4.1
-        # Implemenmt the epsilon-greedy algorithm for a constant epsilon value
-        # Use epsilon and all input arguments of epsilon_greedy you see fit
-        # It is recommended you use the np.random module
-        action = None
-        # ADD YOUR CODE SNIPPET BETWEEN EX 4.1
+        if np.random.random() < epsilon:
+            action = np.random.choice(all_actions)
+        else:
+            action = np.argmax(Q[state])
 
     elif eps_type == 'linear':
-        # ADD YOUR CODE SNIPPET BETWEENEX  4.2
-        # Implemenmt the epsilon-greedy algorithm for a linear epsilon value
-        # Use epsilon and all input arguments of epsilon_greedy you see fit
-        # use the ScheduleLinear class
-        # It is recommended you use the np.random module
-        action = None
-        # ADD YOUR CODE SNIPPET BETWEENEX  4.2
+        epsilon = ScheduleLinear(anneal_timesteps, epsilon_final, epsilon_initial).value(current_total_steps)
+        if np.random.random() < epsilon:
+            action = np.random.choice(all_actions)
+        else:
+            action = np.argmax(Q[state])
 
     else:
         raise "Epsilon greedy type unknown"
@@ -124,9 +108,8 @@ class PlayerControllerRL(PlayerController, FishesModelling):
         super().__init__()
 
     def player_loop(self):
-        # send message to game that you are ready
-        self.init_actions()
-        self.init_states()
+        self.init_actions()  # Initialize available actions
+        self.init_states()   # Initialize states
         self.alpha = self.settings.alpha
         self.gamma = self.settings.gamma
         self.epsilon_initial = self.settings.epsilon_initial
@@ -135,12 +118,12 @@ class PlayerControllerRL(PlayerController, FishesModelling):
         self.threshold = self.settings.threshold
         self.episode_max = self.settings.episode_max
 
-        q = self.q_learning()
+        q = self.q_learning()  # Train Q-learning
 
-        # compute policy
+        # Compute the policy based on the learned Q-values
         policy = self.get_policy(q)
 
-        # send policy
+        # Send policy to the game
         msg = {"policy": policy, "exploration": False}
         self.sender(msg)
 
@@ -149,101 +132,76 @@ class PlayerControllerRL(PlayerController, FishesModelling):
         return
 
     def q_learning(self):
-        ns = len(self.state2ind.keys())
-        na = len(self.actions.keys())
+        ns = len(self.state2ind.keys())  # Number of states
+        na = len(self.actions.keys())    # Number of actions
         discount = self.gamma
         lr = self.alpha
-        # initialization
-        self.allowed_movements()
-        # ADD YOUR CODE SNIPPET BETWEEN EX. 2.1
-        # Initialize a numpy array with ns state rows and na state columns with float values from 0.0 to 1.0.
-        Q = None
-        # ADD YOUR CODE SNIPPET BETWEEN EX. 2.1
+        self.allowed_movements()  # Setup allowed moves for each state
 
+        Q = np.random.uniform(0.0, 1.0, size=(ns, na))  # Initialize Q-values randomly
+
+        # Set invalid actions to NaN in Q-values
         for s in range(ns):
             list_pos = self.allowed_moves[s]
-            for i in range(4):
+            for i in range(na):
                 if i not in list_pos:
                     Q[s, i] = np.nan
 
         Q_old = Q.copy()
-
         diff = np.infty
-        end_episode = False
+        episode = 0
+        current_total_steps = 0
 
+        # Set the initial state
         init_pos_tuple = self.settings.init_pos_diver
         init_pos = self.ind2state[(init_pos_tuple[0], init_pos_tuple[1])]
-        episode = 0
 
-        R_total = 0
-        current_total_steps = 0
-        steps = 0
-
-        # ADD YOUR CODE SNIPPET BETWEEN EX. 2.3
-        # Change the while loop to incorporate a threshold limit, to stop training when the mean difference
-        # in the Q table is lower than the threshold
-        while episode <= self.episode_max:
-            # ADD YOUR CODE SNIPPET BETWEENEX. 2.3
-
+        while episode <= self.episode_max and diff > self.threshold:
             s_current = init_pos
             R_total = 0
-            steps = 0
+            end_episode = False
+
             while not end_episode:
-                # selection of action
-                list_pos = self.allowed_moves[s_current]
+                # Choose action using epsilon-greedy
+                possible_actions = self.allowed_moves[s_current]
+                action = epsilon_greedy(Q, s_current, possible_actions, current_total_steps,
+                                        self.epsilon_initial, self.epsilon_final,
+                                        self.annealing_timesteps, eps_type="linear")
 
-                # ADD YOUR CODE SNIPPET BETWEEN EX 2.1 and 2.2
-                # Chose an action from all possible actions
-                action = None
-                # ADD YOUR CODE SNIPPET BETWEEN EX 2.1 and 2.2
-
-                # ADD YOUR CODE SNIPPET BETWEEN EX 5
-                # Use the epsilon greedy algorithm to retrieve an action
-                # ADD YOUR CODE SNIPPET BETWEEN EX 5
-
-                # compute reward
-                action_str = self.action_list[action]
+                action_str = self.action_list[action]  # Convert to action string
                 msg = {"action": action_str, "exploration": True}
-                self.sender(msg)
+                self.sender(msg)  # Send action to the environment
 
-                # wait response from game
-                msg = self.receiver()
+                msg = self.receiver()  # Receive reward and next state
                 R = msg["reward"]
-                R_total += R
                 s_next_tuple = msg["state"]
                 end_episode = msg["end_episode"]
                 s_next = self.ind2state[s_next_tuple]
 
-                # ADD YOUR CODE SNIPPET BETWEEN EX. 2.2
-                # Implement the Bellman Update equation to update Q
-                # ADD YOUR CODE SNIPPET BETWEEN EX. 2.2
+                # Q-learning update
+                Q[s_current, action] = Q[s_current, action] + lr * (
+                        R + discount * np.nanmax(Q[s_next]) - Q[s_current, action])
 
-                s_current = s_next
+                s_current = s_next  # Move to the next state
                 current_total_steps += 1
-                steps += 1
 
-            # ADD YOUR CODE SNIPPET BETWEEN EX. 2.3
-            # Compute the absolute value of the mean between the Q and Q-old
-            diff = 100
-            # ADD YOUR CODE SNIPPET BETWEEN EX. 2.3
-            Q_old[:] = Q
-            print(
-                "Episode: {}, Steps {}, Diff: {:6e}, Total Reward: {}, Total Steps {}"
-                .format(episode, steps, diff, R_total, current_total_steps))
+            diff = np.abs(np.mean(Q - Q_old))  # Track the Q-value changes
+            Q_old[:] = Q  # Update Q_old for the next episode
+
+            print(f"Episode: {episode}, Total Steps: {current_total_steps}, Diff: {diff}")
             episode += 1
-            end_episode = False
 
         return Q
 
     def get_policy(self, Q):
+        # Extract the best action for each state from Q-values
         max_actions = np.nanargmax(Q, axis=1)
         policy = {}
-        list_actions = list(self.actions.keys())
         for n in self.state2ind.keys():
             state_tuple = self.state2ind[n]
-            policy[(state_tuple[0],
-                    state_tuple[1])] = list_actions[max_actions[n]]
+            policy[(state_tuple[0], state_tuple[1])] = self.action_list[max_actions[n]]
         return policy
+
 
 
 class PlayerControllerRandom(PlayerController):
@@ -251,7 +209,6 @@ class PlayerControllerRandom(PlayerController):
         super().__init__()
 
     def player_loop(self):
-
         self.init_actions()
         self.init_states()
         self.allowed_movements()
@@ -280,28 +237,23 @@ class PlayerControllerRandom(PlayerController):
         steps = 0
         current_total_steps = 0
         end_episode = False
-        # ADD YOUR CODE SNIPPET BETWEEN EX. 1.2
-        # Initialize a numpy array with ns state rows and na state columns with zeros
-        # ADD YOUR CODE SNIPPET BETWEEN EX. 1.2
+
+        n = np.zeros((ns, na))
 
         while episode <= self.episode_max:
             s_current = init_pos
             R_total = 0
             steps = 0
             while not end_episode:
-                # all possible actions
                 possible_actions = self.allowed_moves[s_current]
 
-                # ADD YOUR CODE SNIPPET BETWEEN EX. 1.2
-                # Chose an action from all possible actions and add to the counter of actions per state
-                action = None
-                # ADD YOUR CODE SNIPPET BETWEEN EX. 1.2
+                action = np.random.choice(possible_actions)
+                n[s_current, action] += 1
 
                 action_str = self.action_list[action]
                 msg = {"action": action_str, "exploration": True}
                 self.sender(msg)
 
-                # wait response from game
                 msg = self.receiver()
                 R = msg["reward"]
                 s_next_tuple = msg["state"]
@@ -347,7 +299,5 @@ class ScheduleLinear(object):
         self.initial_p = initial_p
 
     def value(self, t):
-        # ADD YOUR CODE SNIPPET BETWEEN EX 4.2
-        # Return the annealed linear value
-        return self.initial_p
-        # ADD YOUR CODE SNIPPET BETWEEN EX 4.2
+        fraction = min(float(t) / self.schedule_timesteps, 1.0)
+        return self.initial_p + fraction * (self.final_p - self.initial_p)

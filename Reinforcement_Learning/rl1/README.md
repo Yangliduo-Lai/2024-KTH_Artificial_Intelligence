@@ -12,7 +12,7 @@ without touching the jellyfishes. Touching a jellyfish means a discount in the r
 king fish means a positive reward (usually).
 The possible actions of the diver are: up, down, left, right.
 
-# Instalation
+# Installation
 
 ##  Ubuntu 16.04 / 18.04 / 20.04
 
@@ -68,8 +68,12 @@ cd [path_to_the_repository]
 2) Install virtualenv and load your python virtual environment
 ```
 sudo pip install virtualenvwrapper
+
 . /usr/local/bin/virtualenvwrapper.sh
-mkvirtualenv -p /usr/bin/python3.6 fishingderby
+or
+. /opt/anaconda3/envs/rl_fish/bin/virtualenvwrapper.sh
+
+mkvirtualenv -p /opt/anaconda3/envs/rl_fish/bin/python3.7 fishingderby
 ```
 3) Install the required packages thorough pip
 ```
