@@ -5,14 +5,12 @@ from communicator import Communicator
 from shared import SettingLoader
 import time
 
-
 class FishesModelling:
     def init_fishes(self, n):
         fishes = {}
         for i in range(n):
             fishes["fish" + str(i)] = Fish()
         self.fishes = fishes
-
 
 class PlayerController(SettingLoader, Communicator):
     def __init__(self):
@@ -25,7 +23,7 @@ class PlayerController(SettingLoader, Communicator):
         self.init_state = None
         self.ind2state = None
         self.state2ind = None
-        self.episode_max = 300
+        self.episode_max = 2000
 
     def init_states(self):
         ind2state = {}
@@ -135,7 +133,7 @@ class PlayerControllerRL(PlayerController, FishesModelling):
         print(policy)
 
         # send policy
-        msg = {"policy": policy, "exploration": True}
+        msg = {"policy": policy, "exploration": False}
         self.sender(msg)
 
         msg = self.receiver()
@@ -144,7 +142,6 @@ class PlayerControllerRL(PlayerController, FishesModelling):
     def q_learning(self):
         ns = len(self.state2ind.keys())
         na = len(self.actions.keys())
-
 
         # Parameters
         learning_rate = 0.7
@@ -326,6 +323,7 @@ class PlayerControllerRandom(PlayerController):
                     state_tuple[1])] = list_actions[nan_max_actions_proxy[n]]
         return policy
 
+
 class ScheduleLinear(object):
     def __init__(self, schedule_timesteps, final_p, initial_p=1.0):
         self.schedule_timesteps = schedule_timesteps
@@ -335,3 +333,5 @@ class ScheduleLinear(object):
     def value(self, t):
         fraction = min(float(t) / self.schedule_timesteps, 1.0)
         return self.initial_p + fraction * (self.final_p - self.initial_p)
+
+
